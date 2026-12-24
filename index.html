@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://open.spotify.com https://www.youtube.com https://itunes.apple.com https://labs.api.listenbrainz.org">
+<title>Tiddy</title>
+<style>
+body{margin:0;background:#0d0d0d;color:#f2f2f2;font:16px/1.5 system-ui,'Noto Sans Thai',sans-serif}
+main{max-width:22rem;margin:0 auto;padding:3rem 1.25rem;display:flex;flex-direction:column;gap:12px;text-align:center}
+h1{font-size:1.4rem;margin:0}p{margin:0;color:#a3a3a3}
+a,button{font:600 15px system-ui,'Noto Sans Thai',sans-serif;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #333;background:#1f1f1f;color:#f2f2f2;text-decoration:none;cursor:pointer}
+a.main{background:#f2f2f2;color:#0a0a0a}
+</style>
+</head>
+<body>
+<main id="m"></main>
+<script>
+const APPS = { spotify: 'Spotify', apple: 'Apple Music', youtube: 'YouTube Music' };
+const WORDS = {
+  en: { which: 'Which app do you use?', once: 'Asked once on this phone.', open: 'Open in ', other: 'Use another app', miss: 'If the exact song is not found, a search for it opens.', bad: 'This tag does not hold a song link.', song: 'A song for you' },
+  th: { which: 'คุณใช้แอปไหน', once: 'ถามครั้งเดียวบนเครื่องนี้', open: 'เปิดใน ', other: 'ใช้แอปอื่น', miss: 'ถ้าไม่พบเพลงตรงกัน จะเปิดหน้าค้นหาเพลงนั้นแทน', bad: 'แท็กนี้ไม่มีลิงก์เพลง', song: 'เพลงสำหรับคุณ' },
+};
+
+// Only these three shapes are ever opened; anything else on a tag is refused.
+function readSong(s) {
+  let m;
+  if ((m = /^open\.spotify\.com\/track\/([A-Za-z0-9]+)$/.exec(s))) return { app: 'spotify', url: 'https://' + s };
+  if ((m = /^music\.youtube\.com\/watch\?v=([A-Za-z0-9_-]+)$/.exec(s))) return { app: 'youtube', url: 'https://' + s };
+  if ((m = /^music\.apple\.com\/[a-z]{2}\/song\/(\d+)$/.exec(s))) return { app: 'apple', url: 'https://' + s, id: m[1] };
+  return null;
+}
+
+const get = (u) => fetch(u, { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const plain = (s) => String(s).toLowerCase().replace(/\s*[([].*$/, '').trim();
+
+async function about(song, artist) {
+  if (song.app === 'apple') {
+    const x = (await get('https://itunes.apple.com/lookup?id=' + song.id))?.results?.[0];
+    return { title: x?.trackName || '', artist: artist || x?.artistName || '' };
+  }
+  const base = song.app === 'spotify' ? 'https://open.spotify.com/oembed' : 'https://www.youtube.com/oembed';
+  const x = await get(base + '?url=' + encodeURIComponent(song.url));
+  return { title: x?.title || '', artist: artist || String(x?.author_name || '').replace(/ - Topic$/, '') };
+}
+
+// The same song on the chosen app, else a search for it there. Never anywhere else.
+async function linkFor(app, song, info) {
+  if (app === song.app) return song.url;
+  if (!info.title) return song.url;
+  const q = encodeURIComponent((info.title + ' ' + info.artist).trim());
+  if (app === 'youtube') return 'https://music.youtube.com/search?q=' + q;
+  if (app === 'spotify') {
+    const r = await get('https://labs.api.listenbrainz.org/spotify-id-from-metadata/json?artist_name=' + encodeURIComponent(info.artist) + '&release_name=&track_name=' + encodeURIComponent(info.title));
+    const id = r?.[0]?.spotify_track_ids?.[0];
+    return /^[A-Za-z0-9]+$/.test(id || '') ? 'https://open.spotify.com/track/' + id : 'https://open.spotify.com/search/' + q;
+  }
+  const r = await get('https://itunes.apple.com/search?entity=song&limit=10&country=' + (navigator.language.startsWith('th') ? 'TH' : 'US') + '&term=' + q);
+  const hit = (r?.results || []).find((x) => plain(x.trackName) === plain(info.title) && plain(x.artistName).includes(plain(info.artist)));
+  return /^https:\/\/music\.apple\.com\//.test(hit?.trackViewUrl || '') ? hit.trackViewUrl : 'https://music.apple.com/search?term=' + q;
+}
+
+const saved = () => { try { return localStorage.getItem('app'); } catch { return null; } };
+const save = (a) => { try { a ? localStorage.setItem('app', a) : localStorage.removeItem('app'); } catch {} };
+
+function el(tag, text, props) { return Object.assign(document.createElement(tag), { textContent: text }, props); }
+
+async function start() {
+  const lang = navigator.language.startsWith('th') ? 'th' : 'en';
+  const t = WORDS[lang];
+  const m = document.getElementById('m');
+  document.documentElement.lang = lang;
+  const query = new URLSearchParams(location.search);
+  const song = readSong(query.get('s') || '');
+  if (!song) return m.replaceChildren(el('p', t.bad));
+  const info = await about(song, query.get('a') || '');
+  const head = [el('h1', info.title || t.song), el('p', info.artist)];
+  const ask = () => m.replaceChildren(...head, el('p', t.which),
+    ...Object.entries(APPS).map(([app, name]) => el('button', name, { onclick: () => { save(app); go(app, true); } })),
+    el('p', t.once));
+  async function go(app) {
+    const link = await linkFor(app, song, info);
+    // The button stays for phones that block opening an app without a tap.
+    m.replaceChildren(...head, el('a', t.open + APPS[app], { href: link, className: 'main' }), el('button', t.other, { onclick: () => { save(null); ask(); } }), el('p', t.miss));
+    location.href = link;
+  }
+  APPS[saved()] ? go(saved()) : ask();
+}
+if (typeof document !== 'undefined') start();
+</script>
+</body>
+</html>

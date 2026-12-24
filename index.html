@@ -32,12 +32,12 @@ function readSong(s) {
   return null;
 }
 
-const get = (u) => fetch(u, { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const get = (u) => fetch(u, { signal: AbortSignal.timeout?.(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const plain = (s) => String(s).toLowerCase().replace(/\s*[([].*$/, '').trim();
 
 async function about(song, artist) {
   if (song.app === 'apple') {
-    const x = (await get('https://itunes.apple.com/lookup?id=' + song.id))?.results?.[0];
+    const x = (await get('https://itunes.apple.com/lookup?id=' + song.id + '&country=' + song.url.split('/')[3]))?.results?.[0];
     return { title: x?.trackName || '', artist: artist || x?.artistName || '' };
   }
   const base = song.app === 'spotify' ? 'https://open.spotify.com/oembed' : 'https://www.youtube.com/oembed';
@@ -77,12 +77,12 @@ async function start() {
   const info = await about(song, query.get('a') || '');
   const head = [el('h1', info.title || t.song), el('p', info.artist)];
   const ask = () => m.replaceChildren(...head, el('p', t.which),
-    ...Object.entries(APPS).map(([app, name]) => el('button', name, { onclick: () => { save(app); go(app, true); } })),
+    ...Object.entries(APPS).map(([app, name]) => el('button', name, { onclick: () => { save(app); go(app); } })),
     el('p', t.once));
   async function go(app) {
     const link = await linkFor(app, song, info);
     // The button stays for phones that block opening an app without a tap.
-    m.replaceChildren(...head, el('a', t.open + APPS[app], { href: link, className: 'main' }), el('button', t.other, { onclick: () => { save(null); ask(); } }), el('p', t.miss));
+    m.replaceChildren(...head, el('a', t.open + APPS[link === song.url ? song.app : app], { href: link, className: 'main' }), el('button', t.other, { onclick: () => { save(null); ask(); } }), el('p', t.miss));
     location.href = link;
   }
   APPS[saved()] ? go(saved()) : ask();

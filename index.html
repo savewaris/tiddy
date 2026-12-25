@@ -4,16 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://open.spotify.com https://www.youtube.com https://itunes.apple.com https://labs.api.listenbrainz.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://open.spotify.com https://www.youtube.com https://itunes.apple.com https://labs.api.listenbrainz.org">
 <title>Tiddy</title>
 <style>
-body{margin:0;background:#0d0d0d;color:#f2f2f2;font:16px/1.5 system-ui,'Noto Sans Thai',sans-serif}
+@font-face{font-family:Kanit;font-weight:400;src:url(kanit-400.ttf)}@font-face{font-family:Kanit;font-weight:600;src:url(kanit-600.ttf)}
+body{margin:0;background:#0d0d0d;color:#f2f2f2;font:16px/1.5 Kanit,system-ui,sans-serif}
 main{max-width:22rem;margin:0 auto;padding:3rem 1.25rem;display:flex;flex-direction:column;gap:12px;text-align:center}
 h1{font-size:1.4rem;margin:0}p{margin:0;color:#a3a3a3}
-a,button{font:600 15px system-ui,'Noto Sans Thai',sans-serif;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #333;background:#1f1f1f;color:#f2f2f2;text-decoration:none;cursor:pointer}
+a,button{font:600 15px Kanit,system-ui,sans-serif;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #333;background:#1f1f1f;color:#f2f2f2;text-decoration:none;cursor:pointer}
 a.main{background:#f2f2f2;color:#0a0a0a}
-.ring{position:relative;width:150px;height:150px;margin:8px auto}.ring svg{transform:rotate(-90deg)}.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 72px/1 system-ui}
+.ring{position:relative;width:150px;height:150px;margin:8px auto}.ring svg{transform:rotate(-90deg)}.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 72px/1 Kanit,system-ui}
 @media(prefers-reduced-motion:reduce){.ring{height:auto}.ring svg{display:none}.ring b{position:static}}
+.row{justify-content:flex-start;gap:12px;min-height:72px;padding:8px 10px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:#1a1a1a;box-shadow:0 6px 16px rgba(0,0,0,.55);text-align:left;transition:transform .09s}
+.row:active{transform:scale(.98)}.tile{width:56px;height:56px;flex:none;border-radius:12px;background:#262626;border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
+.text{flex:1;display:flex;flex-direction:column;line-height:22px;font-size:16px;color:#f2f2f2}.text small{font:400 13px/18px Kanit,system-ui;color:#a3a3a3}.go{color:#a3a3a3;font-size:22px;padding-right:8px}
+.in{animation:up .35s cubic-bezier(.2,.8,.2,1) both}@keyframes up{from{opacity:0;transform:translateY(12px)}}@media(prefers-reduced-motion:reduce){.in{animation:none}}
 </style>
 </head>
 <body>
@@ -21,8 +26,8 @@ a.main{background:#f2f2f2;color:#0a0a0a}
 <script>
 const APPS = { spotify: 'Spotify', apple: 'Apple Music', youtube: 'YouTube Music' };
 const WORDS = {
-  en: { which: 'Which app do you use?', once: 'Asked once on this phone.', open: 'Open in ', other: 'Change app', opening: 'Opening in ', ins: ' in', now: 'Open now', miss: 'If the exact song is not found, a search for it opens.', bad: 'This tag does not hold a song link.', song: 'A song for you' },
-  th: { which: 'คุณใช้แอปไหน', once: 'ถามครั้งเดียวบนเครื่องนี้', open: 'เปิดใน ', other: 'เปลี่ยนแอป', opening: 'กำลังจะเปิดใน ', ins: '', now: 'เปิดเลย', miss: 'ถ้าไม่พบเพลงตรงกัน จะเปิดหน้าค้นหาเพลงนั้นแทน', bad: 'แท็กนี้ไม่มีลิงก์เพลง', song: 'เพลงสำหรับคุณ' },
+  en: { which: 'Listen in', once: 'We remember your pick. You can change it any time.', head: 'Someone shared a song with you', sub: 'Open the song here', open: 'Open in ', other: 'Change app', opening: 'Opening in ', ins: ' in', now: 'Open now', miss: 'If the exact song is not found, a search for it opens.', bad: 'This tag does not hold a song link.', song: 'A song for you' },
+  th: { which: 'ฟังใน', once: 'เราจะจำแอปที่เลือก เปลี่ยนได้ตลอด', head: 'มีคนแชร์เพลงให้คุณ', sub: 'เปิดเพลงที่นี่', open: 'เปิดใน ', other: 'เปลี่ยนแอป', opening: 'กำลังจะเปิดใน ', ins: '', now: 'เปิดเลย', miss: 'ถ้าไม่พบเพลงตรงกัน จะเปิดหน้าค้นหาเพลงนั้นแทน', bad: 'แท็กนี้ไม่มีลิงก์เพลง', song: 'เพลงสำหรับคุณ' },
 };
 
 // Only these three shapes are ever opened; anything else on a tag is refused.
@@ -96,6 +101,24 @@ function ring() {
   return box;
 }
 
+// The app's own drawn marks (mobile/src/components/ItemIcon.tsx), not brand art.
+const ICONS = {
+  spotify: '<circle cx="12" cy="12" r="9"/><path d="M7 9.5c3.5-1 7-.7 10 1M7.5 12.5c3-.8 6-.5 8.5.9M8 15.3c2.5-.6 5-.3 7 .7"/>',
+  apple: '<path d="M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 9 18zM19 16a2.5 2.5 0 1 1-2.5-2.5A2.5 2.5 0 0 1 19 16z"/>',
+  youtube: '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/>',
+};
+
+// The app's Home list card: 56px icon tile, name over a small line.
+function row(app, name, line, i, onclick) {
+  const b = el('button', '', { className: 'row in', onclick });
+  b.innerHTML = '<span class="tile"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#f2f2f2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[app] + '</svg></span>';
+  const text = el('span', name, { className: 'text' });
+  text.append(el('small', line));
+  b.append(text, el('span', '›', { className: 'go' }));
+  b.style.animationDelay = i * 40 + 'ms';
+  return b;
+}
+
 function el(tag, text, props) { return Object.assign(document.createElement(tag), { textContent: text }, props); }
 
 async function start() {
@@ -108,8 +131,8 @@ async function start() {
   if (!song) return m.replaceChildren(el('p', t.bad));
   const info = await about(song, query.get('a') || '');
   const head = [el('h1', info.title || t.song), el('p', info.artist)];
-  const ask = () => m.replaceChildren(...head, el('p', t.which),
-    ...Object.entries(APPS).map(([app, name]) => el('button', name, { onclick: () => { save(app); go(app); } })),
+  const ask = () => m.replaceChildren(el('p', t.head), ...head, el('p', t.which),
+    ...Object.entries(APPS).map(([app, name], i) => row(app, name, t.sub, i, () => { save(app); go(app); })),
     el('p', t.once));
   // wait: a remembered app counts down 2 s so it can be changed; a fresh pick opens at once.
   async function go(app, wait) {
@@ -120,7 +143,7 @@ async function start() {
       const old = m.querySelector('.ring');
       if (old && !calm()) await old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 150, easing: EASE, fill: 'forwards' }).finished;
       ask();
-      morphFrom(box, [...m.querySelectorAll('button')]);
+      morphFrom(box, [...m.querySelectorAll('button')].map((n) => (n.classList.remove('in'), n)));
     } });
     const found = linkFor(app, song, info);
     if (wait) m.replaceChildren(...head, el('p', t.opening + APPS[app] + t.ins), ring(), change);

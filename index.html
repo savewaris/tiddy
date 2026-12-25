@@ -14,7 +14,6 @@ h1{font-size:1.4rem;margin:0}p{margin:0;color:#a3a3a3}
 a,button{font:600 15px Kanit,system-ui,sans-serif;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #333;background:#1f1f1f;color:#f2f2f2;text-decoration:none;cursor:pointer}
 a.main{background:#f2f2f2;color:#0a0a0a}
 .ring{position:relative;width:150px;height:150px;margin:8px auto}.ring svg{transform:rotate(-90deg)}.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 72px/1 Kanit,system-ui}
-@media(prefers-reduced-motion:reduce){.ring{height:auto}.ring svg{display:none}.ring b{position:static}}
 .row{justify-content:flex-start;gap:12px;min-height:72px;padding:8px 10px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:#1a1a1a;box-shadow:0 6px 16px rgba(0,0,0,.55);text-align:left;transition:transform .09s}
 .row:active{transform:scale(.98)}.tile{width:56px;height:56px;flex:none;border-radius:12px;background:#262626;border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
 .text{flex:1;display:flex;flex-direction:column;line-height:22px;font-size:16px;color:#f2f2f2}.text small{font:400 13px/18px Kanit,system-ui;color:#a3a3a3}.go{color:#a3a3a3;font-size:22px;padding-right:8px}
@@ -92,7 +91,8 @@ function ring() {
   const frame = (t) => {
     start ??= t;
     const p = Math.min((t - start) / (SECONDS * 1000), 1);
-    arc.style.strokeDashoffset = p;
+    // Reduce motion: the ring still shows, but moves one step a second instead of sweeping.
+    arc.style.strokeDashoffset = calm() ? Math.floor(p * SECONDS) / SECONDS : p;
     const left = String(Math.max(1, Math.ceil(SECONDS * (1 - p))));
     if (n.textContent !== left) n.textContent = left;
     if (p < 1 && (box.isConnected || p === 0)) requestAnimationFrame(frame);

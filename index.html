@@ -91,8 +91,7 @@ function ring() {
   const frame = (t) => {
     start ??= t;
     const p = Math.min((t - start) / (SECONDS * 1000), 1);
-    // Reduce motion: the ring still shows, but moves one step a second instead of sweeping.
-    arc.style.strokeDashoffset = calm() ? Math.floor(p * SECONDS) / SECONDS : p;
+    arc.style.strokeDashoffset = p;
     const left = String(Math.max(1, Math.ceil(SECONDS * (1 - p))));
     if (n.textContent !== left) n.textContent = left;
     if (p < 1 && (box.isConnected || p === 0)) requestAnimationFrame(frame);

@@ -12,6 +12,7 @@ main{max-width:22rem;margin:0 auto;padding:3rem 1.25rem;display:flex;flex-direct
 h1{font-size:1.4rem;margin:0}p{margin:0;color:#a3a3a3}
 a,button{font:600 15px system-ui,'Noto Sans Thai',sans-serif;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #333;background:#1f1f1f;color:#f2f2f2;text-decoration:none;cursor:pointer}
 a.main{background:#f2f2f2;color:#0a0a0a}
+.bar{height:6px;border-radius:9px;background:#333;overflow:hidden}.bar i{display:block;height:100%;background:#f2f2f2;transform-origin:left;animation:fill 2s linear forwards}@keyframes fill{from{transform:scaleX(0)}}@media(prefers-reduced-motion){.bar{display:none}}
 </style>
 </head>
 <body>
@@ -19,8 +20,8 @@ a.main{background:#f2f2f2;color:#0a0a0a}
 <script>
 const APPS = { spotify: 'Spotify', apple: 'Apple Music', youtube: 'YouTube Music' };
 const WORDS = {
-  en: { which: 'Which app do you use?', once: 'Asked once on this phone.', open: 'Open in ', other: 'Use another app', miss: 'If the exact song is not found, a search for it opens.', bad: 'This tag does not hold a song link.', song: 'A song for you' },
-  th: { which: 'คุณใช้แอปไหน', once: 'ถามครั้งเดียวบนเครื่องนี้', open: 'เปิดใน ', other: 'ใช้แอปอื่น', miss: 'ถ้าไม่พบเพลงตรงกัน จะเปิดหน้าค้นหาเพลงนั้นแทน', bad: 'แท็กนี้ไม่มีลิงก์เพลง', song: 'เพลงสำหรับคุณ' },
+  en: { which: 'Which app do you use?', once: 'Asked once on this phone.', open: 'Open in ', other: 'Change app', opening: 'Opening in ', now: 'Open now', miss: 'If the exact song is not found, a search for it opens.', bad: 'This tag does not hold a song link.', song: 'A song for you' },
+  th: { which: 'คุณใช้แอปไหน', once: 'ถามครั้งเดียวบนเครื่องนี้', open: 'เปิดใน ', other: 'เปลี่ยนแอป', opening: 'กำลังเปิดใน ', now: 'เปิดเลย', miss: 'ถ้าไม่พบเพลงตรงกัน จะเปิดหน้าค้นหาเพลงนั้นแทน', bad: 'แท็กนี้ไม่มีลิงก์เพลง', song: 'เพลงสำหรับคุณ' },
 };
 
 // Only these three shapes are ever opened; anything else on a tag is refused.
@@ -79,13 +80,19 @@ async function start() {
   const ask = () => m.replaceChildren(...head, el('p', t.which),
     ...Object.entries(APPS).map(([app, name]) => el('button', name, { onclick: () => { save(app); go(app); } })),
     el('p', t.once));
-  async function go(app) {
-    const link = await linkFor(app, song, info);
+  // wait: a remembered app counts down 2 s so it can be changed; a fresh pick opens at once.
+  async function go(app, wait) {
+    let timer, stopped = false;
+    const change = el('button', t.other, { onclick: () => { stopped = true; clearTimeout(timer); save(null); ask(); } });
+    const found = linkFor(app, song, info);
+    if (wait) m.replaceChildren(...head, el('p', t.opening + APPS[app] + '…'), Object.assign(el('div', '', { className: 'bar' }), { innerHTML: '<i></i>' }), change);
+    const [link] = await Promise.all([found, new Promise((done) => { timer = setTimeout(done, wait ? 2000 : 0); if (wait) m.append(el('button', t.now, { onclick: done })); })]);
+    if (stopped) return;
     // The button stays for phones that block opening an app without a tap.
-    m.replaceChildren(...head, el('a', t.open + APPS[link === song.url ? song.app : app], { href: link, className: 'main' }), el('button', t.other, { onclick: () => { save(null); ask(); } }), el('p', t.miss));
+    m.replaceChildren(...head, el('a', t.open + APPS[link === song.url ? song.app : app], { href: link, className: 'main' }), change, el('p', t.miss));
     location.href = link;
   }
-  APPS[saved()] ? go(saved()) : ask();
+  APPS[saved()] ? go(saved(), true) : ask();
 }
 if (typeof document !== 'undefined') start();
 </script>

@@ -12,7 +12,8 @@ main{max-width:22rem;margin:0 auto;padding:3rem 1.25rem;display:flex;flex-direct
 h1{font-size:1.4rem;margin:0}p{margin:0;color:#a3a3a3}
 a,button{font:600 15px system-ui,'Noto Sans Thai',sans-serif;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #333;background:#1f1f1f;color:#f2f2f2;text-decoration:none;cursor:pointer}
 a.main{background:#f2f2f2;color:#0a0a0a}
-.bar{height:6px;border-radius:9px;background:#333;overflow:hidden}.bar i{display:block;height:100%;background:#f2f2f2;transform-origin:left;animation:fill 2s linear forwards}@keyframes fill{from{transform:scaleX(0)}}@media(prefers-reduced-motion){.bar{display:none}}
+.ring{position:relative;width:150px;height:150px;margin:8px auto}.ring svg{transform:rotate(-90deg)}.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 72px/1 system-ui}
+@media(prefers-reduced-motion:reduce){.ring{height:auto}.ring svg{display:none}.ring b{position:static}}
 </style>
 </head>
 <body>
@@ -20,8 +21,8 @@ a.main{background:#f2f2f2;color:#0a0a0a}
 <script>
 const APPS = { spotify: 'Spotify', apple: 'Apple Music', youtube: 'YouTube Music' };
 const WORDS = {
-  en: { which: 'Which app do you use?', once: 'Asked once on this phone.', open: 'Open in ', other: 'Change app', opening: 'Opening in ', now: 'Open now', miss: 'If the exact song is not found, a search for it opens.', bad: 'This tag does not hold a song link.', song: 'A song for you' },
-  th: { which: 'คุณใช้แอปไหน', once: 'ถามครั้งเดียวบนเครื่องนี้', open: 'เปิดใน ', other: 'เปลี่ยนแอป', opening: 'กำลังเปิดใน ', now: 'เปิดเลย', miss: 'ถ้าไม่พบเพลงตรงกัน จะเปิดหน้าค้นหาเพลงนั้นแทน', bad: 'แท็กนี้ไม่มีลิงก์เพลง', song: 'เพลงสำหรับคุณ' },
+  en: { which: 'Which app do you use?', once: 'Asked once on this phone.', open: 'Open in ', other: 'Change app', opening: 'Opening in ', ins: ' in', now: 'Open now', miss: 'If the exact song is not found, a search for it opens.', bad: 'This tag does not hold a song link.', song: 'A song for you' },
+  th: { which: 'คุณใช้แอปไหน', once: 'ถามครั้งเดียวบนเครื่องนี้', open: 'เปิดใน ', other: 'เปลี่ยนแอป', opening: 'กำลังจะเปิดใน ', ins: '', now: 'เปิดเลย', miss: 'ถ้าไม่พบเพลงตรงกัน จะเปิดหน้าค้นหาเพลงนั้นแทน', bad: 'แท็กนี้ไม่มีลิงก์เพลง', song: 'เพลงสำหรับคุณ' },
 };
 
 // Only these three shapes are ever opened; anything else on a tag is refused.
@@ -65,6 +66,36 @@ async function linkFor(app, song, info) {
 const saved = () => { try { return localStorage.getItem('app'); } catch { return null; } };
 const save = (a) => { try { a ? localStorage.setItem('app', a) : localStorage.removeItem('app'); } catch {} };
 
+const SECONDS = 3;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+
+// Container transform: each choice grows out of the box that was pressed; Reduce motion only fades.
+function morphFrom(box, nodes) {
+  nodes.forEach((n, i) => {
+    const to = n.getBoundingClientRect();
+    const from = calm() ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: `translateY(${box.top - to.top}px) scale(${box.width / to.width}, ${box.height / to.height})`, opacity: 0.4 }, { transform: 'none', opacity: 1 }];
+    n.animate(from, { duration: calm() ? 150 : 350, delay: calm() ? 0 : i * 40, easing: EASE, fill: 'backwards' });
+  });
+}
+
+// The ring drains once while the big number counts down.
+function ring() {
+  const box = Object.assign(el('div', '', { className: 'ring' }), { innerHTML: '<svg width="150" height="150" aria-hidden="true"><circle cx="75" cy="75" r="66" fill="none" stroke="#4a4a4a" stroke-width="14"/><circle cx="75" cy="75" r="66" fill="none" stroke="#4ade80" stroke-width="14" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/></svg><b role="timer"></b>' });
+  const arc = box.querySelectorAll('circle')[1], n = box.querySelector('b');
+  let start;
+  const frame = (t) => {
+    start ??= t;
+    const p = Math.min((t - start) / (SECONDS * 1000), 1);
+    arc.style.strokeDashoffset = p;
+    const left = String(Math.max(1, Math.ceil(SECONDS * (1 - p))));
+    if (n.textContent !== left) n.textContent = left;
+    if (p < 1 && (box.isConnected || p === 0)) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return box;
+}
+
 function el(tag, text, props) { return Object.assign(document.createElement(tag), { textContent: text }, props); }
 
 async function start() {
@@ -83,10 +114,17 @@ async function start() {
   // wait: a remembered app counts down 2 s so it can be changed; a fresh pick opens at once.
   async function go(app, wait) {
     let timer, stopped = false;
-    const change = el('button', t.other, { onclick: () => { stopped = true; clearTimeout(timer); save(null); ask(); } });
+    const change = el('button', t.other, { onclick: async () => {
+      stopped = true; clearTimeout(timer); save(null);
+      const box = change.getBoundingClientRect();
+      const old = m.querySelector('.ring');
+      if (old && !calm()) await old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 150, easing: EASE, fill: 'forwards' }).finished;
+      ask();
+      morphFrom(box, [...m.querySelectorAll('button')]);
+    } });
     const found = linkFor(app, song, info);
-    if (wait) m.replaceChildren(...head, el('p', t.opening + APPS[app] + '…'), Object.assign(el('div', '', { className: 'bar' }), { innerHTML: '<i></i>' }), change);
-    const [link] = await Promise.all([found, new Promise((done) => { timer = setTimeout(done, wait ? 2000 : 0); if (wait) m.append(el('button', t.now, { onclick: done })); })]);
+    if (wait) m.replaceChildren(...head, el('p', t.opening + APPS[app] + t.ins), ring(), change);
+    const [link] = await Promise.all([found, new Promise((done) => { timer = setTimeout(done, wait ? SECONDS * 1000 : 0); if (wait) m.append(el('button', t.now, { onclick: done })); })]);
     if (stopped) return;
     // The button stays for phones that block opening an app without a tap.
     m.replaceChildren(...head, el('a', t.open + APPS[link === song.url ? song.app : app], { href: link, className: 'main' }), change, el('p', t.miss));

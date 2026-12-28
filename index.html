@@ -64,8 +64,10 @@ async function linkFor(app, song, info) {
   }
   // A US track may not exist in the Thai store, and many Thai phones are set to English.
   const thai = /\bth\b/i.test(navigator.language) || Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Bangkok';
-  const r = await get('https://itunes.apple.com/search?entity=song&limit=10&country=' + (thai ? 'TH' : 'US') + '&term=' + q);
-  const hit = (r?.results || []).find((x) => plain(x.trackName) === plain(info.title) && plain(x.artistName).includes(plain(info.artist)));
+  const r = await get('https://itunes.apple.com/search?entity=song&limit=50&country=' + (thai ? 'TH' : 'US') + '&term=' + q);
+  const hits = (r?.results || []).filter((x) => plain(x.trackName) === plain(info.title) && plain(x.artistName).includes(plain(info.artist)));
+  // plain() drops brackets, so a remix also matches; the exact title is the original.
+  const hit = hits.find((x) => x.trackName.toLowerCase() === info.title.toLowerCase()) || hits[0];
   return /^https:\/\/music\.apple\.com\//.test(hit?.trackViewUrl || '') ? hit.trackViewUrl : 'https://music.apple.com/search?term=' + q;
 }
 

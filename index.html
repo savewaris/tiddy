@@ -62,9 +62,20 @@ async function linkFor(app, song, info) {
     const id = r?.[0]?.spotify_track_ids?.[0];
     return /^[A-Za-z0-9]+$/.test(id || '') ? 'https://open.spotify.com/track/' + id : 'https://open.spotify.com/search/' + q;
   }
-  const r = await get('https://itunes.apple.com/search?entity=song&limit=10&country=' + (navigator.language.startsWith('th') ? 'TH' : 'US') + '&term=' + q);
+  // A US track may not exist in the Thai store, and many Thai phones are set to English.
+  const thai = /\bth\b/i.test(navigator.language) || Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Bangkok';
+  const r = await get('https://itunes.apple.com/search?entity=song&limit=10&country=' + (thai ? 'TH' : 'US') + '&term=' + q);
   const hit = (r?.results || []).find((x) => plain(x.trackName) === plain(info.title) && plain(x.artistName).includes(plain(info.artist)));
   return /^https:\/\/music\.apple\.com\//.test(hit?.trackViewUrl || '') ? hit.trackViewUrl : 'https://music.apple.com/search?term=' + q;
+}
+
+// Android browsers may keep a plain link on the website, so aim at the app itself; the web link is the fallback.
+const PACKAGES = { 'open.spotify.com': 'com.spotify.music', 'music.apple.com': 'com.apple.android.music', 'music.youtube.com': 'com.google.android.apps.youtube.music' };
+function appLink(link) {
+  const u = new URL(link), pkg = PACKAGES[u.host];
+  // A browser inside another app (wv) may show an error page for intent links.
+  if (!pkg || !/Android/.test(navigator.userAgent) || /; wv\)/.test(navigator.userAgent)) return link;
+  return 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=https;package=' + pkg + ';S.browser_fallback_url=' + encodeURIComponent(link) + ';end';
 }
 
 const saved = () => { try { return localStorage.getItem('app'); } catch { return null; } };
@@ -149,8 +160,8 @@ async function start() {
     const [link] = await Promise.all([found, new Promise((done) => { timer = setTimeout(done, wait ? SECONDS * 1000 : 0); if (wait) m.append(el('button', t.now, { onclick: done })); })]);
     if (stopped) return;
     // The button stays for phones that block opening an app without a tap.
-    m.replaceChildren(...head, el('a', t.open + APPS[link === song.url ? song.app : app], { href: link, className: 'main' }), change, el('p', t.miss));
-    location.href = link;
+    m.replaceChildren(...head, el('a', t.open + APPS[link === song.url ? song.app : app], { href: appLink(link), className: 'main' }), change, el('p', t.miss));
+    location.href = appLink(link);
   }
   APPS[saved()] ? go(saved(), true) : ask();
 }
